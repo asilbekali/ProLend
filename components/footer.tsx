@@ -173,6 +173,7 @@ export default function Footer() {
             <a href="/privacy" className="hover:text-white/70">
               Privacy Policy
             </a>
+            {" · "}<a href="/terms" className="hover:text-white/70">Terms of Service</a>
           </p>
           <p className="sm:max-w-[60%] sm:text-right">
             Photos:{" "}

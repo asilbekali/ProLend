@@ -8,13 +8,14 @@ import { backendFetch, jsonWithCookies } from "@/lib/backend";
 import { mintHandoff, type BackendAuthResponse } from "@/lib/handoff";
 
 export async function POST(request: Request) {
-  let body: { name?: string; email?: string; password?: string };
+  let body: { name?: string; email?: string; password?: string; accepted?: boolean };
   try {
     body = await request.json();
   } catch {
     return Response.json({ message: "Invalid request body." }, { status: 400 });
   }
 
+  if (body.accepted !== true) return Response.json({ message: "Accept the Terms of Service and Privacy Policy to continue." }, { status: 400 });
   const result = await backendFetch<BackendAuthResponse>("/users/create-user", {
     method: "POST",
     body: JSON.stringify({
@@ -31,7 +32,7 @@ export async function POST(request: Request) {
   // The access token stops here. Only the code continues to the browser —
   // plus the backend's refresh cookie, forwarded so this origin keeps its own
   // first-party session for a later silent re-handoff.
-  const handoff = await mintHandoff(result.data);
+  const handoff = await mintHandoff(result.data, body.accepted);
   if (!handoff.ok) {
     return Response.json({ message: handoff.message }, { status: handoff.status });
   }

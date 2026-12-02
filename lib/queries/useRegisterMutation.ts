@@ -20,6 +20,7 @@ export type RegisterPayload = {
   name: string;
   email: string;
   password: string;
+  accepted: boolean;
 };
 
 export function useRegisterMutation() {

@@ -10,7 +10,7 @@ import { CONTACT } from "@/components/landing/contact";
 // (permissions in its manifest, data flow in BACKEND_CONTRACT.md). Change the
 // extension, change this page.
 
-const UPDATED = "November 22, 2026";
+const UPDATED = "December 2, 2026";
 
 export const metadata: Metadata = {
   title: "Privacy Policy",
@@ -37,7 +37,7 @@ const SECTIONS: { h2: string; body: React.ReactNode[] }[] = [
   {
     h2: "What the website collects",
     body: [
-      "Account details: when you sign up we store your email address, your name if you give it, and a hash of your password (or your Google account ID if you sign in with Google). We never store your password in readable form.",
+      "Account details: we store your email address, name, and a hash of your password. When you use Google sign-in, Google verifies your identity and shares account information with us. When you request an email sign-in code, we use your email address to send it and keep a temporary, protected record to verify it.",
       "Content you upload: videos, audio and links you submit for dubbing, and the dubbed results, so we can process them and show them in your Studio.",
       "Plan and usage: your plan, your credit balance and how many dubbing minutes you have used, so we can apply your plan's limits.",
       "Visit counts: an anonymous, random visitor ID kept in your browser's local storage, used only to count how many people are on the site. It is not linked to your account.",
@@ -46,9 +46,9 @@ const SECTIONS: { h2: string; body: React.ReactNode[] }[] = [
   {
     h2: "What the browser extension does",
     body: [
-      "The extension dubs the audio of the browser tab you turn it on for (for example a web call, a livestream or a video) into the language you choose. It only captures audio while dubbing is on for that tab, and it stops when you turn it off or close the tab. It never uses your microphone and never reads the text or content of web pages.",
-      "To translate, the captured tab audio is streamed to Google's Gemini API, which returns the dubbed audio and text transcripts that the extension plays back to you. TH-Labs issues a short-lived, single-use session token for each dubbing session; our servers do not receive or store the audio itself. Google processes that audio under the Gemini API terms and Google's privacy policy.",
-      "Our servers record the length of each dubbing session, so we can show the live minutes you have left today and enforce daily limits.",
+      "The extension dubs the audio of the browser tab you turn it on for (for example a web call, a livestream or a video) into the language you choose. When you enable two-way dubbing in Google Meet, it also processes your meeting microphone and sends the translated voice into the call. Audio processing stops when you turn dubbing off or close the tab. The extension does not read the text or content of web pages.",
+      "To translate, captured tab audio and, when you enable two-way dubbing, microphone audio are streamed to Google's Gemini API. The extension plays incoming translated audio to you and sends microphone translation into the call. TH-Labs issues a short-lived, single-use session token for each stream; our servers do not receive or store the audio itself. Google processes that audio under the Gemini API terms and Google's privacy policy.",
+      "Our servers record allocated live-session time and usage to show your remaining allowance and enforce limits.",
       "The extension stores your sign-in token, basic account details (email and plan), your chosen language and recently used languages in your browser's extension storage. It does not use analytics or advertising trackers, and it does not log audio or tokens.",
     ],
   },

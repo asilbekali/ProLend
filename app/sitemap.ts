@@ -34,5 +34,6 @@ export default function sitemap(): MetadataRoute.Sitemap {
       };
     }),
     { url: abs("/privacy"), lastModified, changeFrequency: "yearly", priority: 0.3 },
+    { url: abs("/terms"), lastModified, changeFrequency: "yearly", priority: 0.3 },
   ];
 }

@@ -91,7 +91,7 @@ export async function POST(request: Request) {
     );
   }
 
-  let body: { credential?: string };
+  let body: { credential?: string; accepted?: boolean };
   try {
     body = await request.json();
   } catch {
@@ -101,6 +101,8 @@ export async function POST(request: Request) {
   if (!body.credential) {
     return Response.json({ message: "Missing Google credential." }, { status: 400 });
   }
+
+  if (body.accepted !== true) return Response.json({ message: "Accept the Terms of Service and Privacy Policy to continue." }, { status: 400 });
 
   const info = await verifyGoogleToken(body.credential);
   if (!info) {
@@ -117,7 +119,7 @@ export async function POST(request: Request) {
     body: JSON.stringify({ email, password }),
   });
   if (login.ok) {
-    const handoff = await mintHandoff(login.data);
+    const handoff = await mintHandoff(login.data, body.accepted);
     if (!handoff.ok) {
       return Response.json({ message: handoff.message }, { status: handoff.status });
     }
@@ -130,7 +132,7 @@ export async function POST(request: Request) {
     body: JSON.stringify({ name, email, password }),
   });
   if (created.ok) {
-    const handoff = await mintHandoff(created.data);
+    const handoff = await mintHandoff(created.data, body.accepted);
     if (!handoff.ok) {
       return Response.json({ message: handoff.message }, { status: handoff.status });
     }

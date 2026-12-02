@@ -50,8 +50,16 @@ export type HandoffPayload = {
  * assert an identity of its own.
  */
 export async function mintHandoff(
-  auth: BackendAuthResponse
+  auth: BackendAuthResponse,
+  accepted: boolean
 ): Promise<BackendResult<HandoffPayload>> {
+  if (!accepted) return { ok: false, status: 400, message: "Accept the Terms of Service and Privacy Policy to continue." };
+  const acceptance = await backendFetch<{ accepted: boolean }>("/auth/legal-acceptance", {
+    method: "POST",
+    headers: { Authorization: `Bearer ${auth.accessToken}` },
+    body: JSON.stringify({ termsVersion: "2026-12-02", privacyVersion: "2026-12-02" }),
+  });
+  if (!acceptance.ok) return acceptance;
   const result = await backendFetch<{ code: string; expiresIn: number }>(
     "/auth/handoff",
     {

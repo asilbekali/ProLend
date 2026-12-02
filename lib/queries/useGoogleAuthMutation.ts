@@ -17,10 +17,10 @@ import type { AuthHandoff } from "@/lib/queries/useLoginMutation";
 
 export function useGoogleAuthMutation() {
   return useMutation({
-    mutationFn: (credential: string) =>
+    mutationFn: ({ credential, accepted }: { credential: string; accepted: boolean }) =>
       apiFetch<AuthHandoff>("/api/auth/google", {
         method: "POST",
-        body: JSON.stringify({ credential }),
+        body: JSON.stringify({ credential, accepted }),
       }),
   });
 }

@@ -37,6 +37,7 @@ export type AuthHandoff = {
 export type LoginPayload = {
   email: string;
   password: string;
+  accepted: boolean;
 };
 
 export function useLoginMutation() {

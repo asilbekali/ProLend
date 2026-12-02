@@ -9,6 +9,9 @@ import { useLoginMutation } from "@/lib/queries/useLoginMutation";
 import { useGoogleAuthMutation } from "@/lib/queries/useGoogleAuthMutation";
 import GoogleSignInButton from "@/components/GoogleSignInButton";
 import { completeAuthAndRedirect, warmStudio } from "@/lib/session";
+import { useMutation } from "@tanstack/react-query";
+import { apiFetch } from "@/lib/api-client";
+import type { AuthHandoff } from "@/lib/queries/useLoginMutation";
 
 // The card's two faces, self-hosted (app/fonts.css): Archivo for titles,
 // Newsreader for the body copy.
@@ -86,12 +89,35 @@ function JoinModalCard({
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [legalAccepted, setLegalAccepted] = useState(false);
   const [validationError, setValidationError] = useState("");
+  const [useOtp, setUseOtp] = useState(false);
+  const [otpSent, setOtpSent] = useState(false);
+  const [otpCode, setOtpCode] = useState("");
+  const [otpEmail, setOtpEmail] = useState("");
+  const [otpRequestedAt, setOtpRequestedAt] = useState(0);
+  const [resendReady, setResendReady] = useState(false);
+
+  useEffect(() => {
+    if (!otpSent) return;
+    const timer = window.setTimeout(() => setResendReady(true), Math.max(0, otpRequestedAt + 60_000 - Date.now()));
+    return () => window.clearTimeout(timer);
+  }, [otpSent, otpRequestedAt]);
 
   const registerMutation = useRegisterMutation();
   const loginMutation = useLoginMutation();
   const googleMutation = useGoogleAuthMutation();
   const communityMutation = useJoinWaitlistMutation();
+  const otpRequest = useMutation({
+    mutationFn: (email: string) => apiFetch<{ message: string }>("/api/auth/otp/request", {
+      method: "POST", body: JSON.stringify({ email }),
+    }),
+  });
+  const otpVerify = useMutation({
+    mutationFn: (payload: { email: string; code: string; accepted: boolean }) => apiFetch<AuthHandoff>("/api/auth/otp/verify", {
+      method: "POST", body: JSON.stringify(payload),
+    }),
+  });
 
   const authMutation = mode === "register" ? registerMutation : loginMutation;
   const activeMutation = isAuth ? authMutation : communityMutation;
@@ -100,7 +126,11 @@ function JoinModalCard({
   // handoff redirect the manual form uses.
   function handleGoogleCredential(credential: string) {
     setValidationError("");
-    googleMutation.mutate(credential, { onSuccess: completeAuthAndRedirect });
+    if (!legalAccepted) {
+      setValidationError("Accept the Terms of Service and Privacy Policy to continue.");
+      return;
+    }
+    googleMutation.mutate({ credential, accepted: true }, { onSuccess: completeAuthAndRedirect });
   }
 
   const copy = isAuth ? AUTH_COPY[mode] : COMMUNITY_COPY;
@@ -109,12 +139,28 @@ function JoinModalCard({
     e.preventDefault();
 
     if (isAuth) {
+      if (!legalAccepted) {
+        setValidationError("Accept the Terms of Service and Privacy Policy to continue.");
+        return;
+      }
       if (mode === "register" && name.trim().length < 2) {
         setValidationError("Enter your name (at least 2 characters).");
         return;
       }
       if (!EMAIL_RE.test(email)) {
         setValidationError("Enter a valid email.");
+        return;
+      }
+      if (mode === "login" && useOtp) {
+        setValidationError("");
+        if (!otpSent) {
+          const address = email.trim();
+          otpRequest.mutate(address, { onSuccess: () => { setOtpEmail(address); setResendReady(false); setOtpRequestedAt(Date.now()); setOtpSent(true); } });
+        } else if (!/^\d{6}$/.test(otpCode)) {
+          setValidationError("Enter the 6-digit code from your email.");
+        } else {
+          otpVerify.mutate({ email: otpEmail, code: otpCode, accepted: true }, { onSuccess: completeAuthAndRedirect });
+        }
         return;
       }
       if (password.length < 8) {
@@ -125,12 +171,12 @@ function JoinModalCard({
       // On success, redirect to the Studio carrying a one-time handoff code.
       if (mode === "register") {
         registerMutation.mutate(
-          { name: name.trim(), email: email.trim(), password },
+          { name: name.trim(), email: email.trim(), password, accepted: true },
           { onSuccess: completeAuthAndRedirect }
         );
       } else {
         loginMutation.mutate(
-          { email: email.trim(), password },
+          { email: email.trim(), password, accepted: true },
           { onSuccess: completeAuthAndRedirect }
         );
       }
@@ -156,18 +202,24 @@ function JoinModalCard({
     registerMutation.reset();
     loginMutation.reset();
     googleMutation.reset();
+    setUseOtp(false);
+    setOtpSent(false);
+    setOtpCode("");
+    otpRequest.reset();
+    otpVerify.reset();
   }
 
   const isPending =
-    activeMutation.isPending || (isAuth && googleMutation.isPending);
+    activeMutation.isPending || otpRequest.isPending || otpVerify.isPending || (isAuth && googleMutation.isPending);
   // Auth success navigates away — keep the card in a "redirecting" state so the
   // form doesn't flash back before the browser leaves.
   const authSucceeded =
-    isAuth && (authMutation.isSuccess || googleMutation.isSuccess);
+    isAuth && (authMutation.isSuccess || googleMutation.isSuccess || otpVerify.isSuccess);
   const communitySucceeded = !isAuth && communityMutation.isSuccess;
   const errorMessage =
     validationError ||
     activeMutation.error?.message ||
+    otpRequest.error?.message || otpVerify.error?.message ||
     (isAuth ? googleMutation.error?.message : undefined);
 
   // Community-only: backend says this email already had a spot.
@@ -281,6 +333,7 @@ function JoinModalCard({
                 <button
                   key={m}
                   type="button"
+                  disabled={isPending}
                   onClick={() => switchMode(m)}
                   className={`h-9 flex-1 rounded-full text-sm font-medium transition-colors ${
                     mode === m
@@ -296,10 +349,14 @@ function JoinModalCard({
 
           {isAuth && (
             <>
+              <label className="mt-5 flex items-start gap-2 text-xs leading-relaxed text-muted">
+                <input type="checkbox" checked={legalAccepted} disabled={isPending} onChange={(e) => setLegalAccepted(e.target.checked)} className="mt-0.5 accent-accent" />
+                <span>I agree to the <a href="/terms" target="_blank" rel="noreferrer" className="underline hover:text-foreground">Terms of Service</a> and <a href="/privacy" target="_blank" rel="noreferrer" className="underline hover:text-foreground">Privacy Policy</a>.</span>
+              </label>
               <div className="mt-5">
                 <GoogleSignInButton
                   onCredential={handleGoogleCredential}
-                  disabled={isPending}
+                  disabled={isPending || !legalAccepted}
                 />
               </div>
               <div className="my-5 flex items-center gap-3">
@@ -326,10 +383,11 @@ function JoinModalCard({
               type="email"
               placeholder="Email address"
               value={email}
-              onChange={(e) => setEmail(e.target.value)}
+              disabled={isPending}
+              onChange={(e) => { setEmail(e.target.value); if (otpSent) { setOtpSent(false); setOtpCode(""); } }}
               className="h-12 rounded-full border border-line bg-bg px-5 text-sm text-foreground placeholder:text-text-3 focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/25"
             />
-            {isAuth && (
+            {isAuth && !(mode === "login" && useOtp) && (
               <input
                 type="password"
                 placeholder="Password"
@@ -339,6 +397,23 @@ function JoinModalCard({
                 className="h-12 rounded-full border border-line bg-bg px-5 text-sm text-foreground placeholder:text-text-3 focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/25"
               />
             )}
+            {isAuth && mode === "login" && useOtp && otpSent && (
+              <>
+                <p className="px-1 text-xs text-muted">If an account exists for {otpEmail}, a code has been sent. It expires in 10 minutes.</p>
+                <input
+                  type="text" inputMode="numeric" autoComplete="one-time-code"
+                  placeholder="6-digit code" value={otpCode} maxLength={6}
+                  onChange={(e) => setOtpCode(e.target.value.replace(/\D/g, ""))}
+                  className="h-12 rounded-full border border-line bg-bg px-5 text-sm text-foreground placeholder:text-text-3 focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/25"
+                />
+                <button type="button" disabled={isPending || !resendReady} onClick={() => otpRequest.mutate(otpEmail, { onSuccess: () => { setResendReady(false); setOtpRequestedAt(Date.now()); } })} className="self-start px-1 text-xs text-muted underline disabled:opacity-60">{resendReady ? "Resend code" : "Resend available in 1 minute"}</button>
+              </>
+            )}
+            {isAuth && mode === "login" && (
+              <button type="button" disabled={isPending} onClick={() => { setUseOtp(!useOtp); setOtpSent(false); setOtpCode(""); setValidationError(""); otpRequest.reset(); otpVerify.reset(); }} className="self-start px-1 text-xs text-muted underline disabled:opacity-60">
+                {useOtp ? "Use password instead" : "Email me a sign-in code"}
+              </button>
+            )}
             {errorMessage && (
               <span className="px-1 text-xs text-live">{errorMessage}</span>
             )}
@@ -347,7 +422,7 @@ function JoinModalCard({
               disabled={isPending}
               className={`mt-1 flex h-12 w-full items-center justify-center rounded-full text-sm font-medium transition-transform hover:-translate-y-0.5 disabled:opacity-60 ${accentClasses}`}
             >
-              {isPending ? "Submitting…" : copy.submitLabel}
+              {isPending ? "Submitting…" : mode === "login" && useOtp ? (otpSent ? "Verify code" : "Send code") : copy.submitLabel}
             </button>
           </form>
         </>
