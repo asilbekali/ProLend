@@ -3,7 +3,7 @@
 import { backendFetch } from "@/lib/backend";
 
 export async function POST(request: Request) {
-  let body: { name?: string; email?: string; password?: string; accepted?: boolean };
+  let body: { name?: string; email?: string; accepted?: boolean };
   try {
     body = await request.json();
   } catch {
@@ -11,12 +11,11 @@ export async function POST(request: Request) {
   }
 
   if (body.accepted !== true) return Response.json({ message: "Accept the Terms of Service and Privacy Policy to continue." }, { status: 400 });
-  const result = await backendFetch<{ message: string; expiresIn: number }>("/users/signup/request", {
+  const result = await backendFetch<{ message: string; expiresIn: number }>("/users/signup-link/request", {
     method: "POST",
     body: JSON.stringify({
       name: (body.name ?? "").trim(),
       email: (body.email ?? "").trim(),
-      password: body.password ?? "",
     }),
   });
 

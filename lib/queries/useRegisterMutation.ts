@@ -3,12 +3,12 @@
 // Begin email verification for a new account. No session is issued at this step.
 //
 // Talks to: POST /api/auth/register  (proxies the backend
-// POST /v1/users/signup/request)
+// POST /v1/users/signup-link/request)
 //
 // Request body:
-//   { name: string; email: string; password: string }
+//   { name: string; email: string }
 //
-// Response: { message, expiresIn }. The code is sent by email.
+// Response: { message, expiresIn }. The link is sent by email.
 
 import { useMutation } from "@tanstack/react-query";
 import { apiFetch } from "@/lib/api-client";
@@ -16,7 +16,6 @@ import { apiFetch } from "@/lib/api-client";
 export type RegisterPayload = {
   name: string;
   email: string;
-  password: string;
   accepted: boolean;
 };
 

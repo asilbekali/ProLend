@@ -37,7 +37,7 @@ const SECTIONS: { h2: string; body: React.ReactNode[] }[] = [
   {
     h2: "What the website collects",
     body: [
-      "Account details: we store your email address, name, and a hash of your password. When you use Google sign-in, Google verifies your identity and shares account information with us. When you request an email sign-in code, we use your email address to send it and keep a temporary, protected record to verify it.",
+      "Account details: we store your email address, name, and a hash of your password. When you use Google sign-in, Google verifies your identity and shares account information with us. When you request an email sign-in code or signup verification link, we use your email address to send it and keep a temporary, protected record to verify it.",
       "Content you upload: videos, audio and links you submit for dubbing, and the dubbed results, so we can process them and show them in your Studio.",
       "Plan and usage: your plan, your credit balance and how many dubbing minutes you have used, so we can apply your plan's limits.",
       "Visit counts: an anonymous, random visitor ID kept in your browser's local storage, used only to count how many people are on the site. It is not linked to your account.",

@@ -37,7 +37,7 @@ const AUTH_COPY: Record<
     eyebrow: "Get Started",
     title: "Create Account",
     description:
-      "Create your TH-Labs account with your name, email and a password. We'll email you a verification code.",
+      "Enter your name and email. We'll send you a link to verify your email and set a password.",
     submitLabel: "Create account",
   },
   login: {
@@ -98,7 +98,6 @@ function JoinModalCard({
   const [resendReady, setResendReady] = useState(false);
   const [signupSent, setSignupSent] = useState(false);
   const [signupEmail, setSignupEmail] = useState("");
-  const [signupCode, setSignupCode] = useState("");
 
   useEffect(() => {
     if (!otpSent && !signupSent) return;
@@ -120,11 +119,6 @@ function JoinModalCard({
       method: "POST", body: JSON.stringify(payload),
     }),
   });
-  const signupVerify = useMutation({
-    mutationFn: (payload: { email: string; code: string; accepted: boolean }) => apiFetch<AuthHandoff>("/api/auth/register/verify", {
-      method: "POST", body: JSON.stringify(payload),
-    }),
-  });
 
   const authMutation = mode === "register" ? registerMutation : loginMutation;
   const activeMutation = isAuth ? authMutation : communityMutation;
@@ -141,15 +135,14 @@ function JoinModalCard({
 
   const copy = signupSent && mode === "register" ? {
     eyebrow: "One more step", title: "Check your email",
-    description: `Enter the 6-digit code sent to ${signupEmail}. It expires in 10 minutes.`, submitLabel: "Verify and create account",
+    description: `We sent a verification link to ${signupEmail}. Open it within 30 minutes to set your password and finish signing up.`, submitLabel: "Create account",
   } : isAuth ? AUTH_COPY[mode] : COMMUNITY_COPY;
 
-  function requestSignupCode() {
+  function requestSignupLink() {
     const address = email.trim();
     setValidationError("");
-    signupVerify.reset();
-    registerMutation.mutate({ name: name.trim(), email: address, password, accepted: true }, {
-      onSuccess: () => { setSignupEmail(address); setSignupSent(true); setSignupCode(""); setResendReady(false); setOtpRequestedAt(Date.now()); },
+    registerMutation.mutate({ name: name.trim(), email: address, accepted: true }, {
+      onSuccess: () => { setSignupEmail(address); setSignupSent(true); setResendReady(false); setOtpRequestedAt(Date.now()); },
     });
   }
 
@@ -161,15 +154,7 @@ function JoinModalCard({
         setValidationError("Accept the Terms of Service and Privacy Policy to continue.");
         return;
       }
-      if (mode === "register" && signupSent) {
-        if (!/^\d{6}$/.test(signupCode)) {
-          setValidationError("Enter the 6-digit code from your email.");
-        } else {
-          setValidationError("");
-          signupVerify.mutate({ email: signupEmail, code: signupCode, accepted: true }, { onSuccess: completeAuthAndRedirect });
-        }
-        return;
-      }
+      if (mode === "register" && signupSent) return;
       if (mode === "register" && name.trim().length < 2) {
         setValidationError("Enter your name (at least 2 characters).");
         return;
@@ -190,14 +175,14 @@ function JoinModalCard({
         }
         return;
       }
-      if (password.length < 8) {
+      if (mode === "login" && password.length < 8) {
         setValidationError("Password must be at least 8 characters.");
         return;
       }
       setValidationError("");
       // On success, redirect to the dashboard carrying a one-time handoff code.
       if (mode === "register") {
-        requestSignupCode();
+        requestSignupLink();
       } else {
         loginMutation.mutate(
           { email: email.trim(), password, accepted: true },
@@ -230,23 +215,21 @@ function JoinModalCard({
     setOtpSent(false);
     setOtpCode("");
     setSignupSent(false);
-    setSignupCode("");
-    signupVerify.reset();
     otpRequest.reset();
     otpVerify.reset();
   }
 
   const isPending =
-    activeMutation.isPending || otpRequest.isPending || otpVerify.isPending || signupVerify.isPending || (isAuth && googleMutation.isPending);
+    activeMutation.isPending || otpRequest.isPending || otpVerify.isPending || (isAuth && googleMutation.isPending);
   // Auth success navigates away — keep the card in a "redirecting" state so the
   // form doesn't flash back before the browser leaves.
   const authSucceeded =
-    isAuth && (loginMutation.isSuccess || signupVerify.isSuccess || googleMutation.isSuccess || otpVerify.isSuccess);
+    isAuth && (loginMutation.isSuccess || googleMutation.isSuccess || otpVerify.isSuccess);
   const communitySucceeded = !isAuth && communityMutation.isSuccess;
   const errorMessage =
     validationError ||
     activeMutation.error?.message ||
-    otpRequest.error?.message || otpVerify.error?.message || signupVerify.error?.message ||
+    otpRequest.error?.message || otpVerify.error?.message ||
     (isAuth ? googleMutation.error?.message : undefined);
 
   // Community-only: backend says this email already had a spot.
@@ -400,11 +383,9 @@ function JoinModalCard({
           <form onSubmit={handleSubmit} className="flex flex-col gap-3">
             {signupSent && mode === "register" && (
               <>
-                <input type="text" inputMode="numeric" autoComplete="one-time-code" autoFocus placeholder="6-digit code" value={signupCode} maxLength={6}
-                  onChange={(e) => setSignupCode(e.target.value.replace(/\D/g, ""))}
-                  className="h-12 rounded-full border border-line bg-bg px-5 text-sm text-foreground placeholder:text-text-3 focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/25" />
-                <button type="button" disabled={isPending || !resendReady} onClick={requestSignupCode} className="self-start px-1 text-xs text-muted underline disabled:opacity-60">{resendReady ? "Resend code" : "Resend available in 1 minute"}</button>
-                <button type="button" disabled={isPending} onClick={() => { setSignupSent(false); setSignupCode(""); setValidationError(""); registerMutation.reset(); signupVerify.reset(); }} className="self-start px-1 text-xs text-muted underline">Change account details</button>
+                <p className="mt-4 rounded-2xl border border-line bg-surface px-4 py-3 text-sm leading-relaxed text-text-2">Check your inbox and spam folder. The account is created only after you open the link and finish setup.</p>
+                <button type="button" disabled={isPending || !resendReady} onClick={requestSignupLink} className="self-start px-1 text-xs text-muted underline disabled:opacity-60">{resendReady ? "Resend verification email" : "Resend available in 1 minute"}</button>
+                <button type="button" disabled={isPending} onClick={() => { setSignupSent(false); setValidationError(""); registerMutation.reset(); }} className="self-start px-1 text-xs text-muted underline">Change account details</button>
               </>
             )}
             {!signupSent && (!isAuth || mode === "register") && (
@@ -424,13 +405,13 @@ function JoinModalCard({
               onChange={(e) => { setEmail(e.target.value); if (otpSent) { setOtpSent(false); setOtpCode(""); } }}
               className="h-12 rounded-full border border-line bg-bg px-5 text-sm text-foreground placeholder:text-text-3 focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/25"
             />}
-            {!signupSent && isAuth && !(mode === "login" && useOtp) && (
+            {!signupSent && isAuth && mode === "login" && !useOtp && (
               <input
                 type="password"
                 placeholder="Password"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
-                autoComplete={mode === "register" ? "new-password" : "current-password"}
+                autoComplete="current-password"
                 className="h-12 rounded-full border border-line bg-bg px-5 text-sm text-foreground placeholder:text-text-3 focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/25"
               />
             )}
@@ -454,13 +435,13 @@ function JoinModalCard({
             {errorMessage && (
               <span className="px-1 text-xs text-live">{errorMessage}</span>
             )}
-            <button
+            {!signupSent && <button
               type="submit"
               disabled={isPending}
               className={`mt-1 flex h-12 w-full items-center justify-center rounded-full text-sm font-medium transition-transform hover:-translate-y-0.5 disabled:opacity-60 ${accentClasses}`}
             >
               {isPending ? "Submitting…" : mode === "login" && useOtp ? (otpSent ? "Verify code" : "Send code") : copy.submitLabel}
-            </button>
+            </button>}
           </form>
         </>
       )}

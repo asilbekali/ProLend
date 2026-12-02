@@ -25,6 +25,11 @@ const nextConfig: NextConfig = {
         { key: "X-Robots-Tag", value: "noindex, nofollow" },
         { key: "Referrer-Policy", value: "no-referrer" },
       ] },
+      { source: "/verify-signup", headers: [
+        { key: "X-Robots-Tag", value: "noindex, nofollow" },
+        { key: "Referrer-Policy", value: "no-referrer" },
+        { key: "Cache-Control", value: "no-store" },
+      ] },
     ];
   },
 };
