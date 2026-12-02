@@ -1,29 +1,6 @@
-// FILE MISSION: what happens right after a successful login/register on this
-// landing page — the hand-off to the Studio.
-//
-// This landing page is only the doorway; the real product (the Studio) lives on
-// Modal, at a different origin. Different origin means no shared cookie, so the
-// session has to travel in the redirect itself.
-//
-// What travels is a one-time code, not the session:
-//
-//     1. The server-side route handler authenticates the user, keeps the token
-//        pair, and swaps it for a single-use code (lib/handoff.ts).
-//     2. The browser receives only { user, code, expiresIn }.
-//     3. We redirect to  <studio>/?code=<code>.
-//     4. The Studio redeems the code against POST /v1/auth/handoff/exchange
-//        and gets the real tokens over a direct HTTPS POST, then strips the
-//        code from its URL.
-//
-// The code is good for ~60 seconds and exactly one redemption, so the copy that
-// inevitably ends up in browser history and in Modal's ingress log is already
-// spent by the time anyone could read it.
-//
-// This replaces an earlier version that put `access_token` and `refresh_token`
-// straight into the query string and mirrored them into localStorage. Both are
-// gone: no token is ever exposed to client-side JavaScript on this origin, so
-// there is nothing here for an XSS or a compromised third-party script (this
-// page loads Google Identity Services and the Spline runtime) to steal.
+// After sign-in, the dashboard redeems a short-lived, single-use code and
+// removes it from the URL. Access and refresh tokens are never put in the URL.
+// Studio's separate-origin resume flow still uses studioUrlWithCode below.
 
 import type { AuthHandoff } from "@/lib/queries/useLoginMutation";
 
@@ -66,10 +43,10 @@ export function buildHandoffUrl(handoff: AuthHandoff): string {
   return studioUrlWithCode(handoff.code);
 }
 
-// Send the user to the Studio carrying their one-time code.
+// Send a newly authenticated user to their dashboard.
 export function completeAuthAndRedirect(handoff: AuthHandoff) {
   if (typeof window === "undefined") return;
-  // `replace`, not `assign`: keeps the code-bearing URL out of the back stack,
-  // so Back cannot return to it and re-fire a redemption.
-  window.location.replace(buildHandoffUrl(handoff));
+  const dashboard = new URL("/dashboard", window.location.origin);
+  dashboard.searchParams.set("code", handoff.code);
+  window.location.replace(dashboard.toString());
 }

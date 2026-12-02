@@ -8,7 +8,7 @@ export default function robots(): MetadataRoute.Robots {
       userAgent: "*",
       allow: "/",
       // API routes carry no indexable content.
-      disallow: "/api/",
+      disallow: ["/api/", "/dashboard", "/dashboard-app/", "/pipeline-api/", "/pipeline-media/"],
     },
     sitemap: `${SITE_URL}/sitemap.xml`,
     host: SITE_URL,

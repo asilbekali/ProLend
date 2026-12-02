@@ -8,7 +8,7 @@ import { useRegisterMutation } from "@/lib/queries/useRegisterMutation";
 import { useLoginMutation } from "@/lib/queries/useLoginMutation";
 import { useGoogleAuthMutation } from "@/lib/queries/useGoogleAuthMutation";
 import GoogleSignInButton from "@/components/GoogleSignInButton";
-import { completeAuthAndRedirect, warmStudio } from "@/lib/session";
+import { completeAuthAndRedirect } from "@/lib/session";
 import { useMutation } from "@tanstack/react-query";
 import { apiFetch } from "@/lib/api-client";
 import type { AuthHandoff } from "@/lib/queries/useLoginMutation";
@@ -20,7 +20,7 @@ const newsreader = { className: "font-[family-name:var(--font-newsreader)]" };
 
 // "register" = full account auth against the backend. The card shows a
 // Register / Login toggle (name+email+password to create, email+password to
-// sign in) and, on success, redirects to the Studio carrying a one-time
+// sign in) and, on success, redirects to the dashboard carrying a one-time
 // handoff code. No token is ever exposed here — see lib/session.ts.
 // "community" = lightweight, one-shot name/email signup, no login concept
 // (the "Join Community" CTAs). Still posts to the existing /api/waitlist
@@ -122,8 +122,7 @@ function JoinModalCard({
   const authMutation = mode === "register" ? registerMutation : loginMutation;
   const activeMutation = isAuth ? authMutation : communityMutation;
 
-  // Google handles register-or-login in one shot; hand its result to the same
-  // handoff redirect the manual form uses.
+  // Google and the manual form use the same dashboard handoff.
   function handleGoogleCredential(credential: string) {
     setValidationError("");
     if (!legalAccepted) {
@@ -168,7 +167,7 @@ function JoinModalCard({
         return;
       }
       setValidationError("");
-      // On success, redirect to the Studio carrying a one-time handoff code.
+      // On success, redirect to the dashboard carrying a one-time handoff code.
       if (mode === "register") {
         registerMutation.mutate(
           { name: name.trim(), email: email.trim(), password, accepted: true },
@@ -442,12 +441,6 @@ export default function JoinModal({
   open: boolean;
   onClose: () => void;
 }) {
-  // Sign-in ends in a redirect to the Studio; start it booting now so that
-  // redirect does not wait out a cold start (see warmStudio).
-  useEffect(() => {
-    if (open && kind === "register") warmStudio();
-  }, [open, kind]);
-
   useEffect(() => {
     if (!open) return;
     function handleKey(e: KeyboardEvent) {

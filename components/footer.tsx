@@ -1,4 +1,5 @@
 import { ArrowUp, Link2 } from "lucide-react";
+import Link from "next/link";
 import { SOCIAL_LINKS, isExternal } from "./social-icons";
 import LogoMark from "./logo-mark";
 import { StartButton } from "./landing/primitives";
@@ -170,10 +171,10 @@ export default function Footer() {
         <div className="mx-auto mt-8 flex max-w-[1180px] flex-col gap-2 text-center text-[11px] leading-relaxed text-white/30 sm:flex-row sm:justify-between sm:text-left">
           <p>
             © 2026 TH-Labs · th-labs.uz ·{" "}
-            <a href="/privacy" className="hover:text-white/70">
+            <Link href="/privacy" className="hover:text-white/70">
               Privacy Policy
-            </a>
-            {" · "}<a href="/terms" className="hover:text-white/70">Terms of Service</a>
+            </Link>
+            {" · "}<Link href="/terms" className="hover:text-white/70">Terms of Service</Link>
           </p>
           <p className="sm:max-w-[60%] sm:text-right">
             Photos:{" "}

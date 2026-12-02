@@ -57,6 +57,8 @@ export default function StudioResume() {
     const params = new URLSearchParams(window.location.search);
     if (params.get("studio") !== "1") return;
 
+    // Show the overlay while the one-time Studio resume request is in flight.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     setAttempting(true);
 
     // Drop ?studio=1 immediately so a reload, or a failure below, does not

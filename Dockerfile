@@ -19,6 +19,7 @@ ENV NEXT_TELEMETRY_DISABLED=1
 # ── dependencies ────────────────────────────────────────────────────────────
 FROM base AS deps
 COPY package.json package-lock.json ./
+COPY dashboard-app/package.json dashboard-app/package-lock.json ./dashboard-app/
 # `npm ci` is preferred but falls back: package-lock.json is generated on
 # Windows and omits the platform packages npm needs on Linux for the
 # wasm-fallback bindings (@emnapi/*). `npm ci` is strict about that mismatch
@@ -26,11 +27,13 @@ COPY package.json package-lock.json ./
 # would let the `ci` path win again. Same trade-off as deploy/modal in the
 # TH-Labs-full repo.
 RUN npm ci --no-audit --no-fund || npm install --no-audit --no-fund
+RUN npm --prefix dashboard-app ci --no-audit --no-fund || npm --prefix dashboard-app install --no-audit --no-fund
 
 
 # ── build ───────────────────────────────────────────────────────────────────
 FROM base AS build
 COPY --from=deps /app/node_modules ./node_modules
+COPY --from=deps /app/dashboard-app/node_modules ./dashboard-app/node_modules
 COPY . .
 
 # Baked into the client bundle — see the note at the top of this file.
