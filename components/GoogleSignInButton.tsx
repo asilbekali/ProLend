@@ -117,12 +117,13 @@ export default function GoogleSignInButton({
         Math.min(MAX_W, Math.max(MIN_W, available || MIN_W))
       );
 
+      // The landing page has its own dark theme inside an otherwise light
+      // document, so the nearest themed ancestor determines the button style.
+      const buttonTheme = host.closest("[data-theme]")?.getAttribute("data-theme") ?? theme;
       host.innerHTML = "";
       id.renderButton(host, {
         type: "standard",
-        // filled_black on a dark page is an invisible slab; outline reads on
-        // white, filled_black reads on the dark theme.
-        theme: theme === "dark" ? "filled_black" : "outline",
+        theme: buttonTheme === "dark" ? "filled_black" : "outline",
         size: "large",
         text: "continue_with",
         shape: "pill",
@@ -163,19 +164,21 @@ export default function GoogleSignInButton({
           Continue with Google
         </button>
         <p id="google-unconfigured" className="text-center text-[11px] text-muted">
-          Google sign-in needs <code className="font-mono">NEXT_PUBLIC_GOOGLE_CLIENT_ID</code>.
+          Google sign-in is unavailable right now. Continue with email instead.
         </p>
       </div>
     );
   }
 
   return (
-    <div
-      className={`flex w-full justify-center ${
-        disabled ? "pointer-events-none opacity-60" : ""
-      }`}
-    >
-      <div ref={containerRef} className="max-w-full overflow-hidden" />
+    <div className="flex w-full justify-center">
+      <div
+        inert={disabled || undefined}
+        aria-disabled={disabled || undefined}
+        className={`flex w-full justify-center overflow-hidden rounded-full ${disabled ? "opacity-60" : ""}`}
+      >
+        <div ref={containerRef} />
+      </div>
     </div>
   );
 }

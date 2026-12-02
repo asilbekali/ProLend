@@ -13,10 +13,9 @@ import { useMutation } from "@tanstack/react-query";
 import { apiFetch } from "@/lib/api-client";
 import type { AuthHandoff } from "@/lib/queries/useLoginMutation";
 
-// The card's two faces, self-hosted (app/fonts.css): Archivo for titles,
-// Newsreader for the body copy.
+// Use the landing page's type system, with Archivo for modal titles.
 const archivo = { className: "font-brand" };
-const newsreader = { className: "font-[family-name:var(--font-newsreader)]" };
+const modalFont = { className: "font-[family-name:var(--font-onest)]" };
 
 // "register" = full account auth against the backend. The card shows a
 // Register / Login toggle (name+email+password to create, email+password to
@@ -234,7 +233,7 @@ function JoinModalCard({
       animate={{ opacity: 1, y: 0, scale: 1 }}
       exit={{ opacity: 0, y: 12, scale: 0.97 }}
       transition={{ duration: 0.3, ease: [0.16, 1, 0.3, 1] }}
-      className={`relative z-10 w-full max-w-md rounded-3xl border border-line bg-bg p-8 text-foreground shadow-[0_40px_100px_-30px_rgba(11,11,12,0.35)] ${newsreader.className}`}
+      className={`relative z-10 max-h-[calc(100dvh-2rem)] w-full max-w-md overflow-y-auto rounded-3xl border border-line bg-bg p-6 text-foreground shadow-[0_40px_100px_-30px_rgba(11,11,12,0.35)] sm:p-8 ${modalFont.className}`}
     >
       <button
         type="button"
@@ -348,15 +347,16 @@ function JoinModalCard({
 
           {isAuth && (
             <>
-              <label className="mt-5 flex items-start gap-2 text-xs leading-relaxed text-muted">
-                <input type="checkbox" checked={legalAccepted} disabled={isPending} onChange={(e) => setLegalAccepted(e.target.checked)} className="mt-0.5 accent-accent" />
-                <span>I agree to the <a href="/terms" target="_blank" rel="noreferrer" className="underline hover:text-foreground">Terms of Service</a> and <a href="/privacy" target="_blank" rel="noreferrer" className="underline hover:text-foreground">Privacy Policy</a>.</span>
+              <label className="mt-5 flex cursor-pointer items-start gap-3 rounded-2xl border border-line bg-surface px-4 py-3 text-[13px] leading-5 text-text-2">
+                <input type="checkbox" checked={legalAccepted} disabled={isPending} onChange={(e) => setLegalAccepted(e.target.checked)} className="mt-0.5 h-4 w-4 shrink-0 accent-accent" />
+                <span>I agree to the <a href="/terms" target="_blank" rel="noreferrer" className="text-foreground underline decoration-line-strong underline-offset-2 hover:decoration-current">Terms of Service</a> and <a href="/privacy" target="_blank" rel="noreferrer" className="text-foreground underline decoration-line-strong underline-offset-2 hover:decoration-current">Privacy Policy</a>.</span>
               </label>
-              <div className="mt-5">
+              <div className="mt-4">
                 <GoogleSignInButton
                   onCredential={handleGoogleCredential}
                   disabled={isPending || !legalAccepted}
                 />
+                {!legalAccepted && <p className="mt-2 text-center text-xs text-muted">Accept the terms above to enable Google sign-in.</p>}
               </div>
               <div className="my-5 flex items-center gap-3">
                 <span className="h-px flex-1 bg-line" />
