@@ -27,7 +27,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import LogoMark from "../logo-mark";
-import { CtaPair, Eyebrow } from "./primitives";
+import { AddToChrome, CtaPair, Eyebrow, StartButton } from "./primitives";
 
 const STEPS: { title: string; body: string; Icon: LucideIcon }[] = [
   {
@@ -656,7 +656,11 @@ export default function HowItWorks() {
               <br />
               own language.
             </h2>
-            <CtaPair className="mt-6 max-lg:hidden" />
+            {/* The reader has just seen "Add it to Chrome" — let them do it. */}
+            <div className="mt-6 flex gap-3 max-lg:hidden">
+              <AddToChrome />
+              <StartButton>Get started</StartButton>
+            </div>
           </motion.div>
 
           <motion.div

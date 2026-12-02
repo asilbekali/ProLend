@@ -15,6 +15,7 @@ import Faq from "@/components/faq";
 import Footer from "@/components/footer";
 import StudioResume from "@/components/studio-resume";
 import { FAQS } from "@/lib/faqs";
+import { CHROME_STORE } from "@/components/landing/contact";
 
 const SITE = "https://th-labs.uz";
 
@@ -75,7 +76,7 @@ const jsonLd = {
       "@id": `${SITE}/#extension`,
       name: "TH-Labs Real-Time Dubbing",
       url: SITE,
-      installUrl: "https://chromewebstore.google.com/detail/ldchkkmimnmciglkoajfjmjlnlgdbmkk",
+      installUrl: CHROME_STORE,
       applicationCategory: "BrowserApplication",
       applicationSubCategory: "Real-time AI dubbing and speech translation",
       operatingSystem: "Chrome",

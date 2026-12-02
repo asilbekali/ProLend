@@ -5,6 +5,7 @@ import { createPortal } from "react-dom";
 import { useMotionValueEvent, type MotionValue } from "motion/react";
 import JoinModal from "../JoinModal";
 import ContactButton from "./contact-button";
+import { CHROME_STORE } from "./contact";
 
 const noop = () => () => {};
 
@@ -89,6 +90,33 @@ export function StartButton({
           )
         : null}
     </>
+  );
+}
+
+/**
+ * Opens the extension's Chrome Web Store listing. Desktop only: phones and
+ * tablets can't install Chrome extensions, so there it would be a dead end.
+ */
+export function AddToChrome({
+  tone = "orange",
+  size = "md",
+  className = "",
+}: {
+  tone?: "orange" | "dark";
+  size?: "sm" | "md";
+  className?: string;
+}) {
+  const toneClass = tone === "orange" ? "pill-orange" : "pill-dark btn-ring";
+  const sizing = size === "sm" ? "h-9 px-4 text-[13px]" : "h-11 px-6 text-sm";
+  return (
+    <a
+      href={CHROME_STORE}
+      target="_blank"
+      rel="noreferrer"
+      className={`group/btn hidden items-center justify-center rounded-full font-medium outline-none transition-[filter,transform] hover:brightness-110 focus-visible:ring-2 focus-visible:ring-white/50 active:scale-[0.98] lg:inline-flex ${toneClass} ${sizing} ${className}`}
+    >
+      <Roll>Add to Chrome</Roll>
+    </a>
   );
 }
 

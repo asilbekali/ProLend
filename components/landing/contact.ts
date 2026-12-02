@@ -7,3 +7,6 @@ export const CONTACT = {
   telegramHandle: "@th_labs",
   email: "thethlabs.io@gmail.com",
 };
+
+/** The real-time dubbing extension's Chrome Web Store listing. */
+export const CHROME_STORE = "https://chromewebstore.google.com/detail/ldchkkmimnmciglkoajfjmjlnlgdbmkk";

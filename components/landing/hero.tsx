@@ -12,7 +12,7 @@ import {
   Video,
   type LucideIcon,
 } from "lucide-react";
-import { StartButton, useCycle } from "./primitives";
+import { AddToChrome, StartButton, useCycle } from "./primitives";
 import ContactButton from "./contact-button";
 import LogoMark from "../logo-mark";
 
@@ -348,8 +348,11 @@ export default function Hero() {
           transition={{ duration: 0.8, delay: 0.35, ease: EASE }}
           className="mt-6 flex flex-wrap justify-center gap-3"
         >
+          {/* Desktop leads with the install; phones can't install, so they
+              keep sign-up + sales. */}
+          <AddToChrome />
           <StartButton>Get started</StartButton>
-          <ContactButton />
+          <ContactButton className="lg:hidden" />
         </motion.div>
 
         <a
