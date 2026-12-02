@@ -18,8 +18,8 @@ const archivo = { className: "font-brand" };
 const modalFont = { className: "font-[family-name:var(--font-onest)]" };
 
 // "register" = full account auth against the backend. The card shows a
-// Register / Login toggle (name+email+password to create, email+password to
-// sign in) and, on success, redirects to the dashboard carrying a one-time
+// Register / Login toggle (email verification to create an account, password
+// or email code to sign in) and, on success, redirects carrying a one-time
 // handoff code. No token is ever exposed here — see lib/session.ts.
 // "community" = lightweight, one-shot name/email signup, no login concept
 // (the "Join Community" CTAs). Still posts to the existing /api/waitlist
@@ -37,7 +37,7 @@ const AUTH_COPY: Record<
     eyebrow: "Get Started",
     title: "Create Account",
     description:
-      "Create your TH-Labs account — name, email and a password (8+ characters). We'll take you straight into the app.",
+      "Create your TH-Labs account with your name, email and a password. We'll email you a verification code.",
     submitLabel: "Create account",
   },
   login: {
@@ -96,12 +96,15 @@ function JoinModalCard({
   const [otpEmail, setOtpEmail] = useState("");
   const [otpRequestedAt, setOtpRequestedAt] = useState(0);
   const [resendReady, setResendReady] = useState(false);
+  const [signupSent, setSignupSent] = useState(false);
+  const [signupEmail, setSignupEmail] = useState("");
+  const [signupCode, setSignupCode] = useState("");
 
   useEffect(() => {
-    if (!otpSent) return;
+    if (!otpSent && !signupSent) return;
     const timer = window.setTimeout(() => setResendReady(true), Math.max(0, otpRequestedAt + 60_000 - Date.now()));
     return () => window.clearTimeout(timer);
-  }, [otpSent, otpRequestedAt]);
+  }, [otpSent, signupSent, otpRequestedAt]);
 
   const registerMutation = useRegisterMutation();
   const loginMutation = useLoginMutation();
@@ -114,6 +117,11 @@ function JoinModalCard({
   });
   const otpVerify = useMutation({
     mutationFn: (payload: { email: string; code: string; accepted: boolean }) => apiFetch<AuthHandoff>("/api/auth/otp/verify", {
+      method: "POST", body: JSON.stringify(payload),
+    }),
+  });
+  const signupVerify = useMutation({
+    mutationFn: (payload: { email: string; code: string; accepted: boolean }) => apiFetch<AuthHandoff>("/api/auth/register/verify", {
       method: "POST", body: JSON.stringify(payload),
     }),
   });
@@ -131,7 +139,19 @@ function JoinModalCard({
     googleMutation.mutate({ credential, accepted: true }, { onSuccess: completeAuthAndRedirect });
   }
 
-  const copy = isAuth ? AUTH_COPY[mode] : COMMUNITY_COPY;
+  const copy = signupSent && mode === "register" ? {
+    eyebrow: "One more step", title: "Check your email",
+    description: `Enter the 6-digit code sent to ${signupEmail}. It expires in 10 minutes.`, submitLabel: "Verify and create account",
+  } : isAuth ? AUTH_COPY[mode] : COMMUNITY_COPY;
+
+  function requestSignupCode() {
+    const address = email.trim();
+    setValidationError("");
+    signupVerify.reset();
+    registerMutation.mutate({ name: name.trim(), email: address, password, accepted: true }, {
+      onSuccess: () => { setSignupEmail(address); setSignupSent(true); setSignupCode(""); setResendReady(false); setOtpRequestedAt(Date.now()); },
+    });
+  }
 
   function handleSubmit(e: FormEvent) {
     e.preventDefault();
@@ -141,11 +161,20 @@ function JoinModalCard({
         setValidationError("Accept the Terms of Service and Privacy Policy to continue.");
         return;
       }
+      if (mode === "register" && signupSent) {
+        if (!/^\d{6}$/.test(signupCode)) {
+          setValidationError("Enter the 6-digit code from your email.");
+        } else {
+          setValidationError("");
+          signupVerify.mutate({ email: signupEmail, code: signupCode, accepted: true }, { onSuccess: completeAuthAndRedirect });
+        }
+        return;
+      }
       if (mode === "register" && name.trim().length < 2) {
         setValidationError("Enter your name (at least 2 characters).");
         return;
       }
-      if (!EMAIL_RE.test(email)) {
+      if (!EMAIL_RE.test(email.trim())) {
         setValidationError("Enter a valid email.");
         return;
       }
@@ -168,10 +197,7 @@ function JoinModalCard({
       setValidationError("");
       // On success, redirect to the dashboard carrying a one-time handoff code.
       if (mode === "register") {
-        registerMutation.mutate(
-          { name: name.trim(), email: email.trim(), password, accepted: true },
-          { onSuccess: completeAuthAndRedirect }
-        );
+        requestSignupCode();
       } else {
         loginMutation.mutate(
           { email: email.trim(), password, accepted: true },
@@ -203,21 +229,24 @@ function JoinModalCard({
     setUseOtp(false);
     setOtpSent(false);
     setOtpCode("");
+    setSignupSent(false);
+    setSignupCode("");
+    signupVerify.reset();
     otpRequest.reset();
     otpVerify.reset();
   }
 
   const isPending =
-    activeMutation.isPending || otpRequest.isPending || otpVerify.isPending || (isAuth && googleMutation.isPending);
+    activeMutation.isPending || otpRequest.isPending || otpVerify.isPending || signupVerify.isPending || (isAuth && googleMutation.isPending);
   // Auth success navigates away — keep the card in a "redirecting" state so the
   // form doesn't flash back before the browser leaves.
   const authSucceeded =
-    isAuth && (authMutation.isSuccess || googleMutation.isSuccess || otpVerify.isSuccess);
+    isAuth && (loginMutation.isSuccess || signupVerify.isSuccess || googleMutation.isSuccess || otpVerify.isSuccess);
   const communitySucceeded = !isAuth && communityMutation.isSuccess;
   const errorMessage =
     validationError ||
     activeMutation.error?.message ||
-    otpRequest.error?.message || otpVerify.error?.message ||
+    otpRequest.error?.message || otpVerify.error?.message || signupVerify.error?.message ||
     (isAuth ? googleMutation.error?.message : undefined);
 
   // Community-only: backend says this email already had a spot.
@@ -325,7 +354,7 @@ function JoinModalCard({
               Google route or the email form is offered. Google itself handles
               both cases in one click — first sign-in creates the account, every
               one after logs in. */}
-          {isAuth && (
+          {isAuth && !signupSent && (
             <div className="mt-6 flex rounded-full border border-line bg-surface p-1">
               {(["register", "login"] as const).map((m) => (
                 <button
@@ -345,7 +374,7 @@ function JoinModalCard({
             </div>
           )}
 
-          {isAuth && (
+          {isAuth && !signupSent && (
             <>
               <label className="mt-5 flex cursor-pointer items-start gap-3 rounded-2xl border border-line bg-surface px-4 py-3 text-[13px] leading-5 text-text-2">
                 <input type="checkbox" checked={legalAccepted} disabled={isPending} onChange={(e) => setLegalAccepted(e.target.checked)} className="mt-0.5 h-4 w-4 shrink-0 accent-accent" />
@@ -369,7 +398,16 @@ function JoinModalCard({
           )}
 
           <form onSubmit={handleSubmit} className="flex flex-col gap-3">
-            {(!isAuth || mode === "register") && (
+            {signupSent && mode === "register" && (
+              <>
+                <input type="text" inputMode="numeric" autoComplete="one-time-code" autoFocus placeholder="6-digit code" value={signupCode} maxLength={6}
+                  onChange={(e) => setSignupCode(e.target.value.replace(/\D/g, ""))}
+                  className="h-12 rounded-full border border-line bg-bg px-5 text-sm text-foreground placeholder:text-text-3 focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/25" />
+                <button type="button" disabled={isPending || !resendReady} onClick={requestSignupCode} className="self-start px-1 text-xs text-muted underline disabled:opacity-60">{resendReady ? "Resend code" : "Resend available in 1 minute"}</button>
+                <button type="button" disabled={isPending} onClick={() => { setSignupSent(false); setSignupCode(""); setValidationError(""); registerMutation.reset(); signupVerify.reset(); }} className="self-start px-1 text-xs text-muted underline">Change account details</button>
+              </>
+            )}
+            {!signupSent && (!isAuth || mode === "register") && (
               <input
                 type="text"
                 placeholder="Full name"
@@ -378,15 +416,15 @@ function JoinModalCard({
                 className="h-12 rounded-full border border-line bg-bg px-5 text-sm text-foreground placeholder:text-text-3 focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/25"
               />
             )}
-            <input
+            {!signupSent && <input
               type="email"
               placeholder="Email address"
               value={email}
               disabled={isPending}
               onChange={(e) => { setEmail(e.target.value); if (otpSent) { setOtpSent(false); setOtpCode(""); } }}
               className="h-12 rounded-full border border-line bg-bg px-5 text-sm text-foreground placeholder:text-text-3 focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/25"
-            />
-            {isAuth && !(mode === "login" && useOtp) && (
+            />}
+            {!signupSent && isAuth && !(mode === "login" && useOtp) && (
               <input
                 type="password"
                 placeholder="Password"

@@ -1,20 +1,17 @@
 "use client";
 
-// FILE MISSION: "Register" — create a new TH-Labs account with name + email +
-// password. Backs the "Register" tab of JoinModal's register/login flavor.
+// Begin email verification for a new account. No session is issued at this step.
 //
 // Talks to: POST /api/auth/register  (proxies the backend
-// POST /v1/users/create-user)
+// POST /v1/users/signup/request)
 //
 // Request body:
 //   { name: string; email: string; password: string }
 //
-// Response (same shape login returns — see useLoginMutation.ts):
-//   { user, code, expiresIn }   — a one-time handoff code, not tokens
+// Response: { message, expiresIn }. The code is sent by email.
 
 import { useMutation } from "@tanstack/react-query";
 import { apiFetch } from "@/lib/api-client";
-import type { AuthHandoff } from "@/lib/queries/useLoginMutation";
 
 export type RegisterPayload = {
   name: string;
@@ -26,7 +23,7 @@ export type RegisterPayload = {
 export function useRegisterMutation() {
   return useMutation({
     mutationFn: (payload: RegisterPayload) =>
-      apiFetch<AuthHandoff>("/api/auth/register", {
+      apiFetch<{ message: string; expiresIn: number }>("/api/auth/register", {
         method: "POST",
         body: JSON.stringify(payload),
       }),

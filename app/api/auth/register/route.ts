@@ -1,11 +1,6 @@
-// POST /api/auth/register — thin proxy to the TH-Labs backend
-// POST /v1/users/create-user. Takes { name, email, password }, forwards it, and
-// returns { user, code, expiresIn } — a one-time handoff code, NOT the token
-// pair. See lib/handoff.ts for why. Contract mirrors
-// lib/queries/useRegisterMutation.ts.
+// Begin a verified signup. The backend sends the code without issuing a session.
 
-import { backendFetch, jsonWithCookies } from "@/lib/backend";
-import { mintHandoff, type BackendAuthResponse } from "@/lib/handoff";
+import { backendFetch } from "@/lib/backend";
 
 export async function POST(request: Request) {
   let body: { name?: string; email?: string; password?: string; accepted?: boolean };
@@ -16,7 +11,7 @@ export async function POST(request: Request) {
   }
 
   if (body.accepted !== true) return Response.json({ message: "Accept the Terms of Service and Privacy Policy to continue." }, { status: 400 });
-  const result = await backendFetch<BackendAuthResponse>("/users/create-user", {
+  const result = await backendFetch<{ message: string; expiresIn: number }>("/users/signup/request", {
     method: "POST",
     body: JSON.stringify({
       name: (body.name ?? "").trim(),
@@ -29,12 +24,5 @@ export async function POST(request: Request) {
     return Response.json({ message: result.message }, { status: result.status });
   }
 
-  // The access token stops here. Only the code continues to the browser —
-  // plus the backend's refresh cookie, forwarded so this origin keeps its own
-  // first-party session for a later silent re-handoff.
-  const handoff = await mintHandoff(result.data, body.accepted);
-  if (!handoff.ok) {
-    return Response.json({ message: handoff.message }, { status: handoff.status });
-  }
-  return jsonWithCookies(handoff.data, 201, result.setCookie);
+  return Response.json(result.data, { status: 200 });
 }
